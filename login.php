@@ -3,20 +3,36 @@ session_start();
 require_once 'db.php';
 $pdo = conectarDB();
 
+$mensaje = "";
+
 if(isset($_POST['login'])){
-    $email = $_POST['email'];
-    $pass = $_POST['password'];
+    $email = trim($_POST['email']);
+    $pass = trim($_POST['password']);
 
-    $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE email=?");
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-
-    if($user && password_verify($pass, $user['password'])){
-        $_SESSION['usuario'] = $user['nombre'];
-        header("Location: index.php");
-        exit;
+    // VALIDACIÓN
+    if(empty($email) || empty($pass)){
+        $mensaje = "Todos los campos son obligatorios";
     } else {
-        echo "Credenciales incorrectas";
+
+        $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE email=?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if($user && password_verify($pass, $user['password'])){
+
+            // SESIÓN
+            $_SESSION['usuario'] = $user['nombre'];
+            $_SESSION['email'] = $user['email'];
+
+            // COOKIE (para la rúbrica)
+            setcookie("usuario", $user['nombre'], time() + 3600, "/");
+
+            header("Location: index.php");
+            exit;
+
+        } else {
+            $mensaje = "Credenciales incorrectas";
+        }
     }
 }
 ?>
@@ -28,7 +44,11 @@ if(isset($_POST['login'])){
 </head>
 <body class="container mt-5">
 
-<h2>Login</h2>
+<h2>🔐 Login</h2>
+
+<?php if($mensaje): ?>
+<div class="alert alert-danger"><?php echo $mensaje; ?></div>
+<?php endif; ?>
 
 <form method="POST">
     <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
